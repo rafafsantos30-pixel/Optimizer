@@ -1,3 +1,4 @@
+
 name: Build Optimax for Windows
 
 on:
@@ -16,10 +17,35 @@ jobs:
         with:
           node-version: 22
 
-      - name: Extrair projeto
+      - name: Encontrar e extrair projeto
         shell: pwsh
         run: |
-          Expand-Archive -LiteralPath "optimax-game-center-windows-project.zip" -DestinationPath "build-src" -Force
+          $files = @(Get-ChildItem -Path $env:GITHUB_WORKSPACE -Recurse -File -Filter '*.zip' |
+            Where-Object { $_.FullName -notmatch '[\\/](\.git|build-src)[\\/]' })
+
+          $zip = $files |
+            Where-Object { $_.Name -match '(?i)(optimax|optimize).*game.*center|game.*center' } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+
+          if (-not $zip -and $files.Count -eq 1) {
+            $zip = $files[0]
+          }
+
+          if (-not $zip) {
+            Write-Host "ZIPs encontrados:"
+            $files | ForEach-Object { Write-Host $_.FullName }
+            throw "Não encontrei o ZIP do OPTIMAX. Verifique se ele foi enviado ao repositório."
+          }
+
+          Write-Host "ZIP encontrado: $($zip.FullName)"
+
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$env:GITHUB_WORKSPACE\build-src" -Force
+
+          if (!(Test-Path "$env:GITHUB_WORKSPACE\build-src\optimax-desktop\package.json")) {
+            Get-ChildItem "$env:GITHUB_WORKSPACE\build-src" -Recurse
+            throw "A estrutura interna do ZIP não corresponde à estrutura esperada."
+          }
 
       - name: Instalar dependências e compilar
         working-directory: build-src/optimax-desktop
