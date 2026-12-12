@@ -1,0 +1,37 @@
+name: Build Optimax for Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Baixar arquivos
+        uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extrair projeto
+        shell: pwsh
+        run: |
+          Expand-Archive -LiteralPath "optimax-game-center-windows-project.zip" -DestinationPath "build-src" -Force
+
+      - name: Instalar dependências e compilar
+        working-directory: build-src/optimax-desktop
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist:win
+
+      - name: Disponibilizar EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: OPTIMAX-GAME-CENTER
+          path: build-src/optimax-desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
